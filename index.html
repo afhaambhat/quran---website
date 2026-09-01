@@ -113,6 +113,17 @@
     .surah-heading { margin: 24px 0 4px; color: var(--orange); text-align: center; font: bold 1.8rem Arial, sans-serif; }
     .status { min-height: 20px; color: var(--sky); text-align: center; font: 0.9rem Arial, sans-serif; }
 
+    .visitor-box {
+      max-width: 780px;
+      margin: 14px auto 0;
+      padding: 12px 16px;
+      border: 1px solid rgba(135, 206, 235, 0.35);
+      background: rgba(17, 17, 17, 0.45);
+      color: var(--white);
+      text-align: center;
+      font: 0.85rem Arial, sans-serif;
+    }
+
     .legend {
       display: flex;
       flex-wrap: wrap;
@@ -147,10 +158,11 @@
       color: var(--black);
       direction: rtl;
       text-align: right;
-      font-family: "Amiri", "Noto Naskh Arabic", "Times New Roman", serif;
-      font-size: clamp(1.45rem, 3vw, 2rem);
-      font-weight: bold;
-      line-height: 2.2;
+      font-family: "Segoe UI", "Noto Sans Arabic", "Arial", sans-serif;
+      font-size: clamp(1.35rem, 2.7vw, 1.9rem);
+      font-weight: 300;
+      line-height: 2.1;
+      letter-spacing: 0.01em;
     }
     .verse-number { color: var(--red); font: bold 1rem Arial, sans-serif; white-space: nowrap; }
     .tajweed-qalqalah { color: var(--red); }
@@ -204,6 +216,7 @@
 
     <h2 class="surah-heading" id="surah-title">Select a Surah</h2>
     <div class="status" id="status">Choose a Surah to begin reading</div>
+    <div class="visitor-box" id="visitor-box">Visitor log: waiting for the first visit…</div>
 
     <div class="legend" aria-label="Reading notes">
       <span>READING NOTES</span>
@@ -232,9 +245,65 @@
     const splash = document.getElementById("splash");
     const thankYou = document.getElementById("thank-you");
     const readerName = document.getElementById("reader-name");
+    const visitorBox = document.getElementById("visitor-box");
+    const visitorLogKey = "nour-quran-visitor-log";
+    const sessionVisitKey = "nour-quran-session-visit";
+
+    function getVisitorLog() {
+      try {
+        return JSON.parse(localStorage.getItem(visitorLogKey) || "[]");
+      } catch (error) {
+        console.warn("Visitor log could not be read.", error);
+        return [];
+      }
+    }
+
+    function saveVisitorLog(visitors) {
+      try {
+        localStorage.setItem(visitorLogKey, JSON.stringify(visitors));
+      } catch (error) {
+        console.warn("Visitor log could not be saved.", error);
+      }
+    }
+
+    function renderVisitorLog(visitors) {
+      if (!visitors.length) {
+        visitorBox.textContent = "Visitor log: No visitors recorded yet.";
+        return;
+      }
+
+      const latest = visitors[0];
+      visitorBox.textContent = `Visitor log: ${latest.name} opened the website at ${latest.time} • Total visits: ${visitors.length}`;
+    }
+
+    function trackVisitor(customName = "") {
+      if (sessionStorage.getItem(sessionVisitKey) === "true" && !customName) {
+        renderVisitorLog(getVisitorLog());
+        return;
+      }
+
+      const name = (customName || readerName.value || "Guest").trim() || "Guest";
+      const visitors = getVisitorLog();
+      const visit = {
+        name,
+        time: new Date().toLocaleString(),
+        dateIso: new Date().toISOString(),
+        page: window.location.pathname || "/",
+        userAgent: navigator.userAgent,
+        language: navigator.language,
+        screen: `${window.screen.width}x${window.screen.height}`
+      };
+
+      visitors.unshift(visit);
+      saveVisitorLog(visitors.slice(0, 12));
+      renderVisitorLog(getVisitorLog());
+      sessionStorage.setItem(sessionVisitKey, "true");
+      console.log("Website visitor recorded:", visit);
+    }
 
     document.getElementById("begin-reading").addEventListener("click", () => {
       splash.classList.add("is-hidden");
+      trackVisitor();
       input.focus();
     });
 
@@ -243,10 +312,13 @@
     function showThankYou() {
       const name = readerName.value.trim();
       document.getElementById("thank-you-title").textContent = name ? `Thank you, ${name}` : "Thank you for reading";
+      trackVisitor(name || "Guest");
       thankYou.classList.remove("is-hidden");
     }
 
     continueAfterSurah.addEventListener("click", showThankYou);
+    renderVisitorLog(getVisitorLog());
+    trackVisitor();
 
     function highlightTajweed(text) {
       const groups = {
